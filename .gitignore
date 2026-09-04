@@ -5,17 +5,58 @@ build/
 
 # Python
 __pycache__/
-*.pyc
+*.py[codz]
+*$py.class
 .venv/
 venv/
+env/
+ENV/
 
-# Environment variables
+# Python packaging
+.Python
+*.egg-info/
+.eggs/
+*.egg
+build/
+dist/
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Environment variables / secrets
 .env
 .env.*
+.envrc
 
-# VS Code
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE / editors
 .vscode/
+.idea/
+.spyderproject
+.spyproject
+.ropeproject
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Type checking / linting caches
+.mypy_cache/
+.pyre/
+.pytype/
+.ruff_cache/
+
+# Temporary files
+tempCodeRunnerFile.py
