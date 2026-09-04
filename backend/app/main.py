@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 
 from app.database import engine, Base, get_db
-from app.models import User, Farmer, Product, Order, TransportBid
+from app.models import User, Farmer, Product, Order, TransportBid, Rating
 from app import schemas
 from app.ml_model import predictor_instance
 from app.seed_data import seed_database
@@ -62,11 +62,66 @@ def get_users(db: Session = Depends(get_db)):
     return db.query(User).all()
 
 @app.post("/api/auth/login")
-def mock_login(user_id: int, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user_id).first()
+def login_user(credentials: schemas.UserLoginSchema, db: Session = Depends(get_db)):
+    phone_clean = credentials.phone.strip()
+    user = db.query(User).filter(User.phone == phone_clean).first()
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return {"status": "success", "user": user}
+        raise HTTPException(status_code=404, detail="User not found. Please register first.")
+    
+    if user.password and user.password != credentials.password.strip():
+        raise HTTPException(status_code=400, detail="Invalid password. Please check your credentials.")
+
+    token = f"token_{user.id}_{user.role}"
+    return {
+        "status": "success",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "role": user.role,
+            "phone": user.phone,
+            "village": user.village,
+            "state": user.state,
+            "language_pref": user.language_pref
+        },
+        "token": token
+    }
+
+@app.post("/api/auth/register", response_model=schemas.UserSchema)
+def register_user(user_data: schemas.UserRegisterSchema, db: Session = Depends(get_db)):
+    phone_clean = user_data.phone.strip()
+    existing_user = db.query(User).filter(User.phone == phone_clean).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Phone number already registered. Please log in.")
+
+    new_user = User(
+        name=user_data.name.strip(),
+        role=user_data.role,
+        phone=phone_clean,
+        password=user_data.password.strip(),
+        village=user_data.village or "Khanna",
+        state=user_data.state or "Punjab",
+        language_pref=user_data.language_pref or "hi"
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+
+    if new_user.role == "farmer":
+        farmer_entry = db.query(Farmer).filter(Farmer.phone == phone_clean).first()
+        if not farmer_entry:
+            new_farmer = Farmer(
+                agent_id=2,
+                name=new_user.name,
+                phone=new_user.phone,
+                village=new_user.village or "Khanna",
+                state=new_user.state or "Punjab",
+                bank_account_mock="SBIN000" + str(new_user.id).zfill(6),
+                total_acres=3.0
+            )
+            db.add(new_farmer)
+            db.commit()
+
+    return new_user
 
 # --- CROPS / MARKETPLACE ---
 @app.get("/api/crops", response_model=List[schemas.ProductSchema])
@@ -87,7 +142,29 @@ def list_crops(
     if max_price:
         query = query.filter(Product.unit_price <= max_price)
     
-    return query.all()
+    results = query.all()
+    
+    # Smart Hub-Pooling Logic
+    from collections import defaultdict
+    pool_groups = defaultdict(float)
+    
+    # Calculate totals per location + crop_name
+    for item in results:
+        key = (item.location, item.crop_name)
+        pool_groups[key] += item.quantity_quintals
+        
+    # Assign pooling flags
+    for item in results:
+        key = (item.location, item.crop_name)
+        total_yield = pool_groups[key]
+        if total_yield >= 30:
+            item.is_pooled = True
+            item.pooled_yield = total_yield
+        else:
+            item.is_pooled = False
+            item.pooled_yield = 0.0
+
+    return results
 
 @app.post("/api/crops", response_model=schemas.ProductSchema)
 def create_crop(crop_data: schemas.ProductCreateSchema, db: Session = Depends(get_db)):
@@ -164,7 +241,18 @@ def place_order(order_data: schemas.OrderCreateSchema, db: Session = Depends(get
 
     total_crop_price = product.unit_price * order_data.quantity
     # Calculate freight based on simulated distance (approx INR 45 per quintal flat estimate)
-    freight = round(max(350.0, order_data.quantity * 45.0), 2)
+    base_freight = round(max(350.0, order_data.quantity * 45.0), 2)
+
+    # Check if pooled lot (cluster yield >= 30 quintals in same village location & crop)
+    same_cluster_crops = db.query(Product).filter(
+        Product.location == product.location,
+        Product.crop_name == product.crop_name,
+        Product.status != "sold"
+    ).all()
+    cluster_yield = sum(c.quantity_quintals for c in same_cluster_crops)
+    is_pooled = (cluster_yield >= 30.0) or bool(product.pool_id)
+
+    freight = round(base_freight * 0.65, 2) if is_pooled else base_freight
     total_payable = total_crop_price + freight
 
     otp_pickup = str(random.randint(1000, 9999))
@@ -277,3 +365,61 @@ def predict_fair_price(payload: schemas.PricePredictRequestSchema):
         volume=payload.quantity_quintals or 50.0
     )
     return prediction
+
+
+# --- MUTUAL RATING & REVIEWS API ---
+@app.post("/api/ratings", response_model=schemas.RatingSchema)
+def create_rating(rating_data: schemas.RatingCreateSchema, db: Session = Depends(get_db)):
+    if rating_data.rating_stars < 1 or rating_data.rating_stars > 5:
+        raise HTTPException(status_code=400, detail="Rating stars must be between 1 and 5")
+
+    new_rating = Rating(
+        order_id=rating_data.order_id,
+        reviewer_id=rating_data.reviewer_id,
+        reviewer_name=rating_data.reviewer_name,
+        reviewer_role=rating_data.reviewer_role,
+        target_type=rating_data.target_type,
+        target_id=rating_data.target_id,
+        rating_stars=rating_data.rating_stars,
+        review_text=rating_data.review_text
+    )
+    db.add(new_rating)
+    db.commit()
+    db.refresh(new_rating)
+    return new_rating
+
+@app.get("/api/ratings", response_model=List[schemas.RatingSchema])
+def get_ratings(
+    target_type: Optional[str] = None,
+    target_id: Optional[int] = None,
+    order_id: Optional[int] = None,
+    db: Session = Depends(get_db)
+):
+    query = db.query(Rating)
+    if target_type:
+        query = query.filter(Rating.target_type == target_type)
+    if target_id:
+        query = query.filter(Rating.target_id == target_id)
+    if order_id:
+        query = query.filter(Rating.order_id == order_id)
+    return query.all()
+
+@app.get("/api/ratings/summary")
+def get_ratings_summary(db: Session = Depends(get_db)):
+    all_ratings = db.query(Rating).all()
+    from collections import defaultdict
+    sums = defaultdict(float)
+    counts = defaultdict(int)
+
+    for r in all_ratings:
+        key = f"{r.target_type}_{r.target_id}"
+        sums[key] += r.rating_stars
+        counts[key] += 1
+
+    summary = {}
+    for key, count in counts.items():
+        summary[key] = {
+            "average_rating": round(sums[key] / count, 1),
+            "total_reviews": count
+        }
+    return summary

@@ -10,6 +10,7 @@ class User(Base):
     name = Column(String, nullable=False)
     role = Column(String, nullable=False)  # 'farmer', 'agent', 'buyer', 'transporter'
     phone = Column(String, nullable=False, unique=True)
+    password = Column(String, nullable=True, default="password123")
     village = Column(String, nullable=True)
     state = Column(String, nullable=True)
     language_pref = Column(String, default="hi")  # 'hi', 'en', 'te', 'pa', 'mr'
@@ -70,6 +71,24 @@ class Order(Base):
     product = relationship("Product", back_populates="orders")
     bids = relationship("TransportBid", back_populates="order")
 
+    @property
+    def crop_name(self):
+        return self.product.crop_name if self.product else "Sharbati Wheat"
+
+    @property
+    def pickup_location(self):
+        return self.product.location if self.product else "Khanna Mandi, Ludhiana"
+
+    @property
+    def pickup_village(self):
+        if self.product:
+            loc = self.product.location
+            st = self.product.state
+            if st and st.lower() not in loc.lower():
+                return f"{loc}, {st}"
+            return loc
+        return "Khanna Mandi, Ludhiana, Punjab"
+
 class TransportBid(Base):
     __tablename__ = "transport_bids"
 
@@ -83,3 +102,17 @@ class TransportBid(Base):
     status = Column(String, default="pending")  # 'pending', 'accepted', 'rejected'
 
     order = relationship("Order", back_populates="bids")
+
+class Rating(Base):
+    __tablename__ = "ratings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=True)
+    reviewer_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    reviewer_name = Column(String, nullable=False)
+    reviewer_role = Column(String, nullable=False)  # 'buyer', 'farmer', 'transporter'
+    target_type = Column(String, nullable=False)     # 'farmer', 'transporter'
+    target_id = Column(Integer, nullable=False)       # farmer_id or transporter_id (user_id)
+    rating_stars = Column(Integer, nullable=False)   # 1 to 5
+    review_text = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)

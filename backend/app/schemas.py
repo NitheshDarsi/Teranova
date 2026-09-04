@@ -13,6 +13,19 @@ class UserSchema(BaseModel):
     class Config:
         from_attributes = True
 
+class UserLoginSchema(BaseModel):
+    phone: str
+    password: str
+
+class UserRegisterSchema(BaseModel):
+    name: str
+    role: str
+    phone: str
+    password: str
+    village: Optional[str] = "Khanna"
+    state: Optional[str] = "Punjab"
+    language_pref: Optional[str] = "hi"
+
 class FarmerCreateSchema(BaseModel):
     name: str
     phone: str
@@ -43,6 +56,8 @@ class ProductSchema(ProductCreateSchema):
     id: int
     farmer_name: str
     status: str
+    is_pooled: Optional[bool] = False
+    pooled_yield: Optional[float] = 0.0
 
     class Config:
         from_attributes = True
@@ -58,6 +73,9 @@ class OrderSchema(BaseModel):
     product_id: int
     buyer_id: int
     buyer_name: str
+    crop_name: Optional[str] = "Sharbati Wheat"
+    pickup_location: Optional[str] = "Khanna Mandi, Ludhiana"
+    pickup_village: Optional[str] = "Khanna Mandi, Ludhiana, Punjab"
     quantity: float
     price_per_quintal: float
     total_price: float
@@ -99,3 +117,25 @@ class TransportBidCreateSchema(BaseModel):
     bid_amount: float
     vehicle_type: str
     driver_phone: str
+
+class RatingCreateSchema(BaseModel):
+    order_id: Optional[int] = None
+    reviewer_id: int
+    reviewer_name: str
+    reviewer_role: str
+    target_type: str
+    target_id: int
+    rating_stars: int
+    review_text: Optional[str] = None
+
+class RatingSchema(RatingCreateSchema):
+    id: int
+
+    class Config:
+        from_attributes = True
+
+class RatingSummarySchema(BaseModel):
+    target_type: str
+    target_id: int
+    average_rating: float
+    total_reviews: int

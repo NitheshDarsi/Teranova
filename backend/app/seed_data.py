@@ -1,5 +1,5 @@
 from app.database import engine, Base, SessionLocal
-from app.models import User, Farmer, Product, Order, TransportBid
+from app.models import User, Farmer, Product, Order, TransportBid, Rating
 
 def seed_database():
     Base.metadata.create_all(bind=engine)
@@ -14,12 +14,12 @@ def seed_database():
 
     # Create Users (RBAC Roles)
     users = [
-        User(id=1, name="Ramesh Kumar (Farmer)", role="farmer", phone="9876543210", village="Khanna", state="Punjab", language_pref="hi"),
-        User(id=2, name="Gurpreet Singh (CSC Agent)", role="agent", phone="9812345678", village="Khanna", state="Punjab", language_pref="pa"),
-        User(id=3, name="Ankit Sharma (Bulk Buyer)", role="buyer", phone="9988776655", village="New Delhi", state="Delhi", language_pref="en"),
-        User(id=4, name="Vikas Logistics (Transporter)", role="transporter", phone="9765432109", village="Ludhiana", state="Punjab", language_pref="hi"),
-        User(id=5, name="Srinivas Rao (Farmer)", role="farmer", phone="9440112233", village="Guntur", state="Andhra Pradesh", language_pref="te"),
-        User(id=6, name="Sunita Patil (Consumer)", role="buyer", phone="9123456789", village="Mumbai", state="Maharashtra", language_pref="mr")
+        User(id=1, name="Ramesh Kumar (Farmer)", role="farmer", phone="9876543210", password="password123", village="Khanna", state="Punjab", language_pref="hi"),
+        User(id=2, name="Gurpreet Singh (CSC Agent)", role="agent", phone="9812345678", password="password123", village="Khanna", state="Punjab", language_pref="pa"),
+        User(id=3, name="Ankit Sharma (Bulk Buyer)", role="buyer", phone="9988776655", password="password123", village="New Delhi", state="Delhi", language_pref="en"),
+        User(id=4, name="Vikas Logistics (Transporter)", role="transporter", phone="9765432109", password="password123", village="Ludhiana", state="Punjab", language_pref="hi"),
+        User(id=5, name="Srinivas Rao (Farmer)", role="farmer", phone="9440112233", password="password123", village="Guntur", state="Andhra Pradesh", language_pref="te"),
+        User(id=6, name="Sunita Patil (Consumer)", role="buyer", phone="9123456789", password="password123", village="Mumbai", state="Maharashtra", language_pref="mr")
     ]
     db.add_all(users)
     db.commit()
@@ -147,6 +147,56 @@ def seed_database():
         )
     ]
     db.add_all(bids)
+    db.commit()
+
+    # Create Initial Ratings
+    ratings = [
+        Rating(
+            id=1,
+            order_id=1,
+            reviewer_id=3,
+            reviewer_name="Ankit Sharma",
+            reviewer_role="buyer",
+            target_type="farmer",
+            target_id=1,
+            rating_stars=5,
+            review_text="Exceptional quality Sharbati Wheat, grade A verified. Very honest seller!"
+        ),
+        Rating(
+            id=2,
+            order_id=1,
+            reviewer_id=3,
+            reviewer_name="Ankit Sharma",
+            reviewer_role="buyer",
+            target_type="transporter",
+            target_id=4,
+            rating_stars=5,
+            review_text="Punctual freight delivery and pristine condition of bags. Highly recommended!"
+        ),
+        Rating(
+            id=3,
+            order_id=1,
+            reviewer_id=1,
+            reviewer_name="Ramesh Kumar",
+            reviewer_role="farmer",
+            target_type="transporter",
+            target_id=4,
+            rating_stars=5,
+            review_text="Careful farm site loading and respectful driver."
+        ),
+        Rating(
+            id=4,
+            order_id=None,
+            reviewer_id=6,
+            reviewer_name="Sunita Patil",
+            reviewer_role="buyer",
+            target_type="farmer",
+            target_id=2,
+            rating_stars=4,
+            review_text="Great organic wheat produce."
+        )
+    ]
+    db.add_all(ratings)
     db.commit()
 
     print("Database seeding completed successfully!")
