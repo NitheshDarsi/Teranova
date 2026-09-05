@@ -12,15 +12,71 @@ def seed_database():
 
     print("Seeding database with realistic Indian agricultural market data...")
 
+    from app.main import hash_password
+    default_pass = hash_password("pass123")
+
     # Create Users (RBAC Roles)
     users = [
-        User(id=1, name="Ramesh Kumar (Farmer)", role="farmer", phone="9876543210", password="password123", village="Khanna", state="Punjab", language_pref="hi"),
-        User(id=2, name="Gurpreet Singh (CSC Agent)", role="agent", phone="9812345678", password="password123", village="Khanna", state="Punjab", language_pref="pa"),
-        User(id=3, name="Ankit Sharma (Bulk Buyer)", role="buyer", phone="9988776655", password="password123", village="New Delhi", state="Delhi", language_pref="en"),
-        User(id=4, name="Vikas Logistics (Transporter)", role="transporter", phone="9765432109", password="password123", village="Ludhiana", state="Punjab", language_pref="hi"),
-        User(id=5, name="Srinivas Rao (Farmer)", role="farmer", phone="9440112233", password="password123", village="Guntur", state="Andhra Pradesh", language_pref="te"),
-        User(id=6, name="Sunita Patil (Consumer)", role="buyer", phone="9123456789", password="password123", village="Mumbai", state="Maharashtra", language_pref="mr")
-    ]
+User(
+    id=1,
+    name="Ramesh Kumar (Farmer)",
+    role="farmer",
+    phone="9876543210",
+    village="Khanna",
+    state="Punjab",
+    language_pref="hi",
+    password_hash=default_pass
+),
+User(
+    id=2,
+    name="Gurpreet Singh (CSC Agent)",
+    role="agent",
+    phone="9812345678",
+    village="Khanna",
+    state="Punjab",
+    language_pref="pa",
+    password_hash=default_pass
+),
+User(
+    id=3,
+    name="Ankit Sharma (Bulk Buyer)",
+    role="buyer",
+    phone="9988776655",
+    village="New Delhi",
+    state="Delhi",
+    language_pref="en",
+    password_hash=default_pass
+),
+User(
+    id=4,
+    name="Vikas Logistics (Transporter)",
+    role="transporter",
+    phone="9765432109",
+    village="Ludhiana",
+    state="Punjab",
+    language_pref="hi",
+    password_hash=default_pass
+),
+User(
+    id=5,
+    name="Srinivas Rao (Farmer)",
+    role="farmer",
+    phone="9440112233",
+    village="Guntur",
+    state="Andhra Pradesh",
+    language_pref="te",
+    password_hash=default_pass
+),
+User(
+    id=6,
+    name="Sunita Patil (Consumer)",
+    role="buyer",
+    phone="9123456789",
+    village="Mumbai",
+    state="Maharashtra",
+    language_pref="mr",
+    password_hash=default_pass
+),    ]
     db.add_all(users)
     db.commit()
 
@@ -116,7 +172,7 @@ def seed_database():
             id=1,
             product_id=5,
             buyer_id=3,
-            buyer_name="Ankit Sharma (Bulk Buyer)",
+            buyer_name="Ankit Sharma (Delhi Retailer)",
             quantity=30.0,
             price_per_quintal=3800.0,
             total_price=114000.0,
@@ -125,15 +181,74 @@ def seed_database():
             status="in_transit",
             otp_pickup="4821",
             otp_delivery="9302",
+            weight_verified=1,
+            packaging_intact=1,
             delivery_address="Azadpur Mandi Complex, New Delhi - 110033",
-            pool_id=None,
+            pool_id="POOL-PB-WHEAT-01",
             transporter_id=4
+        ),
+        Order(
+            id=2,
+            product_id=1,
+            buyer_id=6,
+            buyer_name="Sunita Patil (Mumbai Co-Op Store)",
+            quantity=50.0,
+            price_per_quintal=2350.0,
+            total_price=117500.0,
+            freight_cost=2200.0,
+            total_payable=119700.0,
+            status="assigned",
+            otp_pickup="5124",
+            otp_delivery="6789",
+            weight_verified=0,
+            packaging_intact=0,
+            delivery_address="Vashi APMC Complex, Navi Mumbai - 400703",
+            pool_id="POOL-PB-WHEAT-01",
+            transporter_id=4
+        ),
+        Order(
+            id=3,
+            product_id=2,
+            buyer_id=3,
+            buyer_name="Ankit Sharma (Delhi Retailer)",
+            quantity=40.0,
+            price_per_quintal=2400.0,
+            total_price=96000.0,
+            freight_cost=1800.0,
+            total_payable=97800.0,
+            status="placed",
+            otp_pickup="1122",
+            otp_delivery="3344",
+            weight_verified=0,
+            packaging_intact=0,
+            delivery_address="Okhla Mandi, New Delhi - 110020",
+            pool_id="POOL-PB-WHEAT-01",
+            transporter_id=None
+        ),
+        Order(
+            id=4,
+            product_id=4,
+            buyer_id=6,
+            buyer_name="Sunita Patil (Consumer)",
+            quantity=65.0,
+            price_per_quintal=1850.0,
+            total_price=120250.0,
+            freight_cost=2800.0,
+            total_payable=123050.0,
+            status="placed",
+            otp_pickup="7788",
+            otp_delivery="9900",
+            weight_verified=0,
+            packaging_intact=0,
+            delivery_address="Crawford Market, South Mumbai - 400001",
+            pool_id=None,
+            transporter_id=None
         )
     ]
     db.add_all(orders)
     db.commit()
 
-    # Create Transport Bid
+    # Create Transport Bids
     bids = [
         TransportBid(
             id=1,
@@ -144,6 +259,26 @@ def seed_database():
             vehicle_type="Eicher 14ft Truck",
             driver_phone="9765432109",
             status="accepted"
+        ),
+        TransportBid(
+            id=2,
+            order_id=2,
+            transporter_id=4,
+            transporter_name="Vikas Logistics",
+            bid_amount=2200.0,
+            vehicle_type="10-Wheeler Container",
+            driver_phone="9765432109",
+            status="accepted"
+        ),
+        TransportBid(
+            id=3,
+            order_id=3,
+            transporter_id=4,
+            transporter_name="GreenField Express",
+            bid_amount=1750.0,
+            vehicle_type="Tata Ace (1.5 Ton)",
+            driver_phone="9876500112",
+            status="pending"
         )
     ]
     db.add_all(bids)

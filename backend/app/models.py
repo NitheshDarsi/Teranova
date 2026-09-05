@@ -14,6 +14,7 @@ class User(Base):
     village = Column(String, nullable=True)
     state = Column(String, nullable=True)
     language_pref = Column(String, default="hi")  # 'hi', 'en', 'te', 'pa', 'mr'
+    password_hash = Column(String, default="")
 
 class Farmer(Base):
     __tablename__ = "farmers"
@@ -66,6 +67,8 @@ class Order(Base):
     delivery_address = Column(String, nullable=False)
     pool_id = Column(String, nullable=True)
     transporter_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    weight_verified = Column(Integer, default=0)
+    packaging_intact = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     product = relationship("Product", back_populates="orders")
